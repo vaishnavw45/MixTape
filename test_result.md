@@ -203,9 +203,9 @@ metadata:
 
 test_plan:
   current_focus:
-    - "YouTube URL Validation"
+    []
   stuck_tasks:
-    - "YouTube URL Validation"
+    []
   test_all: false
   test_priority: "high_first"
 
