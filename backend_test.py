@@ -278,6 +278,162 @@ class MixtapeAPITester:
         self.log_test("YouTube URL Formats", all_passed, "All URL formats processed correctly" if all_passed else "Some URL formats failed")
         return all_passed
     
+    def test_valid_youtube_urls_security_fix(self):
+        """Test 8: Test valid YouTube URLs after security fix"""
+        valid_urls = [
+            ("https://www.youtube.com/watch?v=dQw4w9WgXcQ", "dQw4w9WgXcQ"),
+            ("https://youtu.be/9bZkp7q19f0", "9bZkp7q19f0"),
+            ("https://www.youtube.com/embed/kJQP7kiw5Fk", "kJQP7kiw5Fk"),
+            ("http://youtube.com/watch?v=L_jWHffIx5E", "L_jWHffIx5E"),  # without www
+            ("https://youtube.com/watch?v=fJ9rUzIMcZQ&t=30s", "fJ9rUzIMcZQ"),  # with additional params
+            ("https://www.YOUTUBE.com/watch?v=dQw4w9WgXcQ", "dQw4w9WgXcQ"),  # mixed case
+        ]
+        
+        all_passed = True
+        
+        print("   Testing valid YouTube URLs:")
+        for url, expected_id in valid_urls:
+            test_data = {
+                "recipient_name": "Security Test",
+                "tracks": [{"url": url, "title": "Valid URL Test"}]
+            }
+            
+            try:
+                response = self.session.post(
+                    f"{self.base_url}/mixtapes",
+                    json=test_data,
+                    headers={"Content-Type": "application/json"}
+                )
+                
+                if response.status_code == 200:
+                    data = response.json()
+                    actual_id = data["tracks"][0]["video_id"]
+                    if actual_id == expected_id:
+                        print(f"   ✅ VALID: {url} -> {actual_id}")
+                    else:
+                        print(f"   ❌ VALID: {url} -> Expected: {expected_id}, Got: {actual_id}")
+                        all_passed = False
+                else:
+                    print(f"   ❌ VALID: {url} -> HTTP {response.status_code} (should be 200)")
+                    all_passed = False
+                    
+            except Exception as e:
+                print(f"   ❌ VALID: {url} -> Error: {str(e)}")
+                all_passed = False
+        
+        self.log_test("Valid YouTube URLs (Security Fix)", all_passed, "All valid URLs accepted" if all_passed else "Some valid URLs were rejected")
+        return all_passed
+    
+    def test_invalid_malicious_urls_security_fix(self):
+        """Test 9: Test invalid/malicious URLs are properly rejected"""
+        invalid_urls = [
+            "https://www.notyoutube.com/watch?v=dQw4w9WgXcQ",  # fake domain
+            "https://malicious.com/youtube.com/watch?v=dQw4w9WgXcQ",  # domain in path
+            "https://www.youtube.com.evil.com/watch?v=dQw4w9WgXcQ",  # subdomain attack
+            "youtube.com/watch?v=dQw4w9WgXcQ",  # no protocol
+            "https://youtube-fake.com/watch?v=dQw4w9WgXcQ",  # similar domain
+            "https://www.youtube.co.uk/watch?v=dQw4w9WgXcQ",  # wrong TLD
+            "https://www.youtube.com/watch?v=",  # empty video ID
+            "https://www.youtube.com/watch?v=invalid_id_too_short",  # invalid ID length
+            "https://www.youtube.com/watch?v=invalid_id_way_too_long_for_youtube",  # invalid ID length
+            "https://www.youtube.com/watch",  # missing video ID
+            "https://youtu.be/",  # empty youtu.be
+            "https://www.youtube.com/embed/",  # empty embed
+        ]
+        
+        all_passed = True
+        
+        print("   Testing invalid/malicious URLs:")
+        for url in invalid_urls:
+            test_data = {
+                "recipient_name": "Security Test",
+                "tracks": [{"url": url, "title": "Invalid URL Test"}]
+            }
+            
+            try:
+                response = self.session.post(
+                    f"{self.base_url}/mixtapes",
+                    json=test_data,
+                    headers={"Content-Type": "application/json"}
+                )
+                
+                if response.status_code == 400:
+                    error_data = response.json()
+                    if "Invalid YouTube URL" in error_data.get("detail", ""):
+                        print(f"   ✅ REJECTED: {url}")
+                    else:
+                        print(f"   ❌ REJECTED: {url} -> Wrong error message: {error_data}")
+                        all_passed = False
+                else:
+                    print(f"   ❌ ACCEPTED: {url} -> HTTP {response.status_code} (should be 400)")
+                    all_passed = False
+                    
+            except Exception as e:
+                print(f"   ❌ ERROR: {url} -> {str(e)}")
+                all_passed = False
+        
+        self.log_test("Invalid/Malicious URLs (Security Fix)", all_passed, "All invalid URLs rejected" if all_passed else "Some invalid URLs were accepted")
+        return all_passed
+    
+    def test_edge_cases_security_fix(self):
+        """Test 10: Test edge cases for URL validation"""
+        edge_cases = [
+            # URLs with additional parameters - should work
+            ("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=30s&list=PLxyz", "dQw4w9WgXcQ", True),
+            ("https://youtu.be/9bZkp7q19f0?t=45", "9bZkp7q19f0", True),
+            # Mixed case domains - should work
+            ("https://WWW.YOUTUBE.COM/watch?v=dQw4w9WgXcQ", "dQw4w9WgXcQ", True),
+            ("https://YOUTU.BE/9bZkp7q19f0", "9bZkp7q19f0", True),
+            # Invalid video ID lengths - should fail
+            ("https://www.youtube.com/watch?v=short", None, False),
+            ("https://www.youtube.com/watch?v=way_too_long_video_id_here", None, False),
+            # Special characters in video ID - should fail
+            ("https://www.youtube.com/watch?v=dQw4w9WgXc@", None, False),
+            ("https://www.youtube.com/watch?v=dQw4w9WgXc$", None, False),
+        ]
+        
+        all_passed = True
+        
+        print("   Testing edge cases:")
+        for url, expected_id, should_pass in edge_cases:
+            test_data = {
+                "recipient_name": "Edge Case Test",
+                "tracks": [{"url": url, "title": "Edge Case Test"}]
+            }
+            
+            try:
+                response = self.session.post(
+                    f"{self.base_url}/mixtapes",
+                    json=test_data,
+                    headers={"Content-Type": "application/json"}
+                )
+                
+                if should_pass:
+                    if response.status_code == 200:
+                        data = response.json()
+                        actual_id = data["tracks"][0]["video_id"]
+                        if actual_id == expected_id:
+                            print(f"   ✅ EDGE CASE PASS: {url} -> {actual_id}")
+                        else:
+                            print(f"   ❌ EDGE CASE FAIL: {url} -> Expected: {expected_id}, Got: {actual_id}")
+                            all_passed = False
+                    else:
+                        print(f"   ❌ EDGE CASE FAIL: {url} -> HTTP {response.status_code} (should be 200)")
+                        all_passed = False
+                else:
+                    if response.status_code == 400:
+                        print(f"   ✅ EDGE CASE REJECT: {url}")
+                    else:
+                        print(f"   ❌ EDGE CASE ACCEPT: {url} -> HTTP {response.status_code} (should be 400)")
+                        all_passed = False
+                        
+            except Exception as e:
+                print(f"   ❌ EDGE CASE ERROR: {url} -> {str(e)}")
+                all_passed = False
+        
+        self.log_test("Edge Cases (Security Fix)", all_passed, "All edge cases handled correctly" if all_passed else "Some edge cases failed")
+        return all_passed
+    
     def run_all_tests(self):
         """Run all tests in sequence"""
         print("=" * 60)
