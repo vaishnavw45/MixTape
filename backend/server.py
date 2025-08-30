@@ -27,16 +27,16 @@ api_router = APIRouter(prefix="/api")
 
 # Helper function to extract YouTube video ID with proper domain validation
 def extract_youtube_id(url: str) -> Optional[str]:
-    # Secure patterns that anchor to domain boundaries
+    # Secure patterns that require protocol and anchor to domain boundaries
     patterns = [
-        r'^(?:https?://)?(?:www\.)?youtube\.com/watch\?v=([a-zA-Z0-9_-]{11})(?:&.*)?$',
-        r'^(?:https?://)?(?:www\.)?youtu\.be/([a-zA-Z0-9_-]{11})(?:\?.*)?$',
-        r'^(?:https?://)?(?:www\.)?youtube\.com/embed/([a-zA-Z0-9_-]{11})(?:\?.*)?$',
-        r'^(?:https?://)?(?:www\.)?youtube\.com/v/([a-zA-Z0-9_-]{11})(?:\?.*)?$'
+        r'^https?://(?:www\.)?youtube\.com/watch\?v=([a-zA-Z0-9_-]{11})(?:&.*)?$',
+        r'^https?://(?:www\.)?youtu\.be/([a-zA-Z0-9_-]{11})(?:\?.*)?$',
+        r'^https?://(?:www\.)?youtube\.com/embed/([a-zA-Z0-9_-]{11})(?:\?.*)?$',
+        r'^https?://(?:www\.)?youtube\.com/v/([a-zA-Z0-9_-]{11})(?:\?.*)?$'
     ]
     
     for pattern in patterns:
-        match = re.match(pattern, url.strip())
+        match = re.match(pattern, url.strip(), re.IGNORECASE)
         if match:
             return match.group(1)
     return None
