@@ -101,3 +101,111 @@
 #====================================================================================================
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
+
+user_problem_statement: "Test the mixtape radio backend API endpoints for basic connection, mixtape creation, retrieval, and YouTube URL processing"
+
+backend:
+  - task: "API Root Endpoint"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ API root endpoint at /api/ returns correct response: {'message': 'Mixtape Radio API'}"
+
+  - task: "Mixtape Creation with Valid URLs"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ Successfully creates mixtapes with valid YouTube URLs. Correctly extracts video IDs from youtube.com/watch, youtu.be, youtube.com/embed, and youtube.com/v formats. Returns proper JSON structure with id, recipient_name, tracks, and created_at fields."
+
+  - task: "Mixtape Creation without Recipient"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ Successfully creates mixtapes without recipient_name field. Optional field handling works correctly."
+
+  - task: "YouTube URL Validation"
+    implemented: true
+    working: false
+    file: "/app/backend/server.py"
+    stuck_count: 1
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: false
+        agent: "testing"
+        comment: "❌ CRITICAL BUG: YouTube URL validation is broken. The regex pattern r'(?:youtube\.com\/watch\?v=)([\w-]+)' incorrectly matches invalid URLs like 'https://www.notyoutube.com/watch?v=invalid' and extracts 'invalid' as video ID instead of rejecting the URL. The pattern should be anchored to match only actual YouTube domains."
+
+  - task: "Mixtape Retrieval by ID"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ Successfully retrieves mixtapes by ID. Returns correct JSON structure with proper datetime handling (ISO format conversion)."
+
+  - task: "404 Error Handling"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ Correctly returns 404 status code with appropriate error message for non-existent mixtape IDs."
+
+  - task: "YouTube URL Format Support"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ Successfully processes all YouTube URL formats: youtube.com/watch?v=, youtu.be/, youtube.com/embed/, and youtube.com/v/. All extract correct video IDs."
+
+frontend:
+  # No frontend testing performed as per instructions
+
+metadata:
+  created_by: "testing_agent"
+  version: "1.0"
+  test_sequence: 1
+  run_ui: false
+
+test_plan:
+  current_focus:
+    - "YouTube URL Validation"
+  stuck_tasks:
+    - "YouTube URL Validation"
+  test_all: false
+  test_priority: "high_first"
+
+agent_communication:
+  - agent: "testing"
+    message: "Backend API testing completed. Found 1 critical bug in YouTube URL validation that allows invalid URLs to be processed. 6/7 tests passed. All core functionality works except URL validation security."
