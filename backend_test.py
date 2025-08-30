@@ -467,6 +467,15 @@ class MixtapeAPITester:
         # Test 7: URL format testing
         self.test_youtube_url_formats()
         
+        # Test 8: Security Fix - Valid YouTube URLs
+        self.test_valid_youtube_urls_security_fix()
+        
+        # Test 9: Security Fix - Invalid/Malicious URLs
+        self.test_invalid_malicious_urls_security_fix()
+        
+        # Test 10: Security Fix - Edge Cases
+        self.test_edge_cases_security_fix()
+        
         # Summary
         print("\n" + "=" * 60)
         print("TEST SUMMARY")
