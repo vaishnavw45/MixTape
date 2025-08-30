@@ -25,17 +25,18 @@ app = FastAPI()
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
-# Helper function to extract YouTube video ID
+# Helper function to extract YouTube video ID with proper domain validation
 def extract_youtube_id(url: str) -> Optional[str]:
+    # Secure patterns that anchor to domain boundaries
     patterns = [
-        r'(?:youtube\.com\/watch\?v=)([\w-]+)',
-        r'(?:youtu\.be\/)([\w-]+)',
-        r'(?:youtube\.com\/embed\/)([\w-]+)',
-        r'(?:youtube\.com\/v\/)([\w-]+)'
+        r'^(?:https?://)?(?:www\.)?youtube\.com/watch\?v=([a-zA-Z0-9_-]{11})(?:&.*)?$',
+        r'^(?:https?://)?(?:www\.)?youtu\.be/([a-zA-Z0-9_-]{11})(?:\?.*)?$',
+        r'^(?:https?://)?(?:www\.)?youtube\.com/embed/([a-zA-Z0-9_-]{11})(?:\?.*)?$',
+        r'^(?:https?://)?(?:www\.)?youtube\.com/v/([a-zA-Z0-9_-]{11})(?:\?.*)?$'
     ]
     
     for pattern in patterns:
-        match = re.search(pattern, url)
+        match = re.match(pattern, url.strip())
         if match:
             return match.group(1)
     return None
