@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,10 +6,10 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field
-from typing import List
+from typing import List, Optional
 import uuid
 from datetime import datetime
-
+import re
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -25,32 +25,80 @@ app = FastAPI()
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# Helper function to extract YouTube video ID
+def extract_youtube_id(url: str) -> Optional[str]:
+    patterns = [
+        r'(?:youtube\.com\/watch\?v=)([\w-]+)',
+        r'(?:youtu\.be\/)([\w-]+)',
+        r'(?:youtube\.com\/embed\/)([\w-]+)',
+        r'(?:youtube\.com\/v\/)([\w-]+)'
+    ]
+    
+    for pattern in patterns:
+        match = re.search(pattern, url)
+        if match:
+            return match.group(1)
+    return None
 
-# Define Models
-class StatusCheck(BaseModel):
+# Models
+class Track(BaseModel):
+    url: str
+    video_id: Optional[str] = None
+    title: Optional[str] = None
+
+class MixtapeCreate(BaseModel):
+    recipient_name: Optional[str] = None
+    tracks: List[Track]
+
+class Mixtape(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    recipient_name: Optional[str] = None
+    tracks: List[Track]
+    created_at: datetime = Field(default_factory=lambda: datetime.now())
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
-
-# Add your routes to the router instead of directly to app
+# Routes
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Mixtape Radio API"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.dict()
-    status_obj = StatusCheck(**status_dict)
-    _ = await db.status_checks.insert_one(status_obj.dict())
-    return status_obj
+@api_router.post("/mixtapes", response_model=Mixtape)
+async def create_mixtape(mixtape_data: MixtapeCreate):
+    # Process tracks and extract video IDs
+    processed_tracks = []
+    for track in mixtape_data.tracks:
+        video_id = extract_youtube_id(track.url)
+        if not video_id:
+            raise HTTPException(status_code=400, detail=f"Invalid YouTube URL: {track.url}")
+        
+        processed_tracks.append(Track(
+            url=track.url,
+            video_id=video_id,
+            title=track.title
+        ))
+    
+    mixtape = Mixtape(
+        recipient_name=mixtape_data.recipient_name,
+        tracks=processed_tracks
+    )
+    
+    # Convert datetime to ISO string for MongoDB
+    mixtape_dict = mixtape.dict()
+    mixtape_dict['created_at'] = mixtape_dict['created_at'].isoformat()
+    
+    await db.mixtapes.insert_one(mixtape_dict)
+    return mixtape
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    status_checks = await db.status_checks.find().to_list(1000)
-    return [StatusCheck(**status_check) for status_check in status_checks]
+@api_router.get("/mixtapes/{mixtape_id}", response_model=Mixtape)
+async def get_mixtape(mixtape_id: str):
+    mixtape_data = await db.mixtapes.find_one({"id": mixtape_id})
+    if not mixtape_data:
+        raise HTTPException(status_code=404, detail="Mixtape not found")
+    
+    # Convert ISO string back to datetime
+    if isinstance(mixtape_data.get('created_at'), str):
+        mixtape_data['created_at'] = datetime.fromisoformat(mixtape_data['created_at'])
+    
+    return Mixtape(**mixtape_data)
 
 # Include the router in the main app
 app.include_router(api_router)
